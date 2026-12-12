@@ -1,0 +1,38 @@
+# Strictly ignore all PDF papers (prevent accidental upload of copyrighted articles)
+*.pdf
+*.PDF
+
+# Local outputs, working caches, and portable runtime bundles
+output/
+work/
+translated*/
+babeldoc-work*/
+runtime/
+BabelDOC_Portable/
+*.zip
+*.7z
+
+# Runtime history, databases, and secrets
+babeldoc_app/history.json
+history.json
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+*.key
+*.secret
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

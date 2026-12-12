@@ -1,0 +1,2583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BabelDOC 文献翻译工作台</title>
+  <style>
+    :root {
+      --bg-canvas: #F5F7FA;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F0F3F7;
+      --bg-inset: #F8FAFC;
+      --border-hairline: #DDE3EC;
+      --border-strong: #C3CCD9;
+      --text-primary: #111827;
+      --text-secondary: #475569;
+      --text-tertiary: #5B677A;
+      --accent: #1D4ED8;
+      --accent-hover: #1E40AF;
+      --accent-soft: #EFF6FF;
+      --accent-border: #BFDBFE;
+      --ok-text: #047857;
+      --ok-bg: #ECFDF5;
+      --ok-border: #A7F3D0;
+      --warn-text: #92400E;
+      --warn-bg: #FFFBEB;
+      --warn-border: #FDE68A;
+      --err-text: #B91C1C;
+      --err-bg: #FEF2F2;
+      --err-border: #FECACA;
+      --log-bg: #0F172A;
+      --log-text: #E2E8F0;
+      --log-muted: #94A3B8;
+      --log-warn: #FCD34D;
+      --log-err: #FCA5A5;
+      --font-sans: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --font-mono: "Cascadia Code", "Consolas", "SFMono-Regular", Menlo, monospace;
+      --text-heading: 18px;
+      --text-body: 14px;
+      --text-sm: 13px;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top masthead */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-status {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .engine-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+
+    .status-dot.ready { background: var(--ok-text); }
+    .status-dot.offline { background: #D97706; }
+    .status-dot.error { background: var(--err-text); }
+
+    /* Offline warning strip */
+    .offline-notice {
+      max-width: 1240px;
+      margin: 16px auto 0;
+      padding: 0 24px;
+      display: none;
+    }
+
+    .offline-notice.visible {
+      display: block;
+    }
+
+    .offline-box {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      color: var(--warn-text);
+      font-size: var(--text-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Main two-column workbench */
+    .workbench {
+      max-width: 1240px;
+      margin: 20px auto 36px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .sheet {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .section {
+      padding: 20px 24px;
+    }
+
+    .section + .section {
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: var(--text-heading);
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .section-hint {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    /* Form layout */
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    label.field-label {
+      font-size: var(--text-body);
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .req-mark {
+      color: var(--err-text);
+      margin-left: 2px;
+    }
+
+    .field-meta {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select {
+      width: 100%;
+      height: 38px;
+      padding: 0 11px;
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+    }
+
+    select {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+
+    input::placeholder {
+      color: #8895A7;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .input-row > input,
+    .input-row > .input-wrap {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-wrap input {
+      padding-right: 38px;
+    }
+
+    .icon-toggle {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+
+    .icon-toggle:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    /* Buttons */
+    .btn {
+      height: 38px;
+      padding: 0 14px;
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      border-color: #9CA9BC;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      height: 44px;
+      padding: 0 22px;
+      font-weight: 600;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      height: 44px;
+      padding: 0 22px;
+      font-weight: 600;
+      background: var(--err-text);
+      border-color: var(--err-text);
+      color: #FFFFFF;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #991B1B;
+      border-color: #991B1B;
+    }
+
+    .btn-sm {
+      height: 32px;
+      padding: 0 10px;
+      font-size: var(--text-sm);
+    }
+
+    .btn-link {
+      height: auto;
+      padding: 2px 4px;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-link:hover {
+      text-decoration: underline;
+      background: transparent;
+    }
+
+    /* Segmented version selector */
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 4px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      gap: 4px;
+    }
+
+    .segmented label {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 9px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+    }
+
+    .segmented input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .segmented .seg-title {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .segmented .seg-desc {
+      font-size: var(--text-sm);
+      color: var(--text-tertiary);
+      margin-top: 2px;
+    }
+
+    .segmented label:has(input:checked) {
+      background: var(--bg-surface);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .segmented label:has(input:checked) .seg-title {
+      color: var(--accent);
+    }
+
+    .segmented label:has(input:checked) .seg-desc {
+      color: var(--text-secondary);
+    }
+
+    .segmented label:has(input:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* Subtle helper blocks */
+    .inline-feedback {
+      font-size: var(--text-sm);
+      margin-top: 2px;
+      min-height: 20px;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .inline-feedback.ok { color: var(--ok-text); }
+    .inline-feedback.warn { color: var(--warn-text); }
+    .inline-feedback.err { color: var(--err-text); }
+
+    .preview-list {
+      margin-top: 4px;
+      padding: 10px 12px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .preview-list-title {
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .preview-path {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      white-space: pre-line;
+      word-break: break-all;
+      line-height: 1.6;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    /* Advanced details disclosure */
+    details.advanced-panel > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+      padding: 2px 0;
+      user-select: none;
+    }
+
+    details.advanced-panel > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .chevron {
+      color: var(--text-secondary);
+      transition: transform 180ms var(--ease-out);
+    }
+
+    details.advanced-panel[open] .chevron {
+      transform: rotate(180deg);
+    }
+
+    .advanced-body {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 16px;
+    }
+
+    .checkbox-group {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 16px;
+      padding-top: 4px;
+    }
+
+    /* Primary action footer */
+    .action-bar {
+      padding: 18px 24px;
+      background: var(--bg-inset);
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .action-note {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .action-buttons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Right column: Progress & Outputs */
+    .monitor-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .progress-pct {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      line-height: 1.1;
+    }
+
+    .progress-stage {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .progress-sub {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 12px 0 14px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 240ms var(--ease-out), background-color 200ms var(--ease-out);
+    }
+
+    .progress-fill.done { background: var(--ok-text); }
+    .progress-fill.err { background: var(--err-text); }
+
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      padding: 12px 0;
+      border-top: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+      margin-bottom: 14px;
+    }
+
+    .metric-label {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .metric-val {
+      font-size: var(--text-body);
+      font-weight: 650;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    /* Stage timeline list */
+    .stage-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 14px;
+      margin: 0 0 14px;
+      padding: 0;
+      list-style: none;
+      font-size: var(--text-sm);
+    }
+
+    .stage-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      color: var(--text-tertiary);
+      min-width: 0;
+    }
+
+    .stage-item-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stage-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #CBD5E1;
+      flex-shrink: 0;
+    }
+
+    .stage-item.active {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .stage-item.active .stage-dot {
+      background: var(--accent);
+    }
+
+    .stage-item.done {
+      color: var(--ok-text);
+    }
+
+    .stage-item.done .stage-dot {
+      background: var(--ok-text);
+    }
+
+    .stage-count {
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    /* Alert banners */
+    .result-banner {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .result-banner.visible { display: block; }
+    .result-banner.ok {
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      color: var(--ok-text);
+    }
+    .result-banner.err {
+      background: var(--err-bg);
+      border: 1px solid var(--err-border);
+      color: var(--err-text);
+    }
+    .result-banner.warn {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    /* Output files list */
+    .output-files {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .output-item {
+      padding: 12px 14px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .output-item-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .output-item-title {
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .output-item-meta {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .output-item-path {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .output-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Live log console */
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .log-title {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .log-console {
+      background: var(--log-bg);
+      color: var(--log-text);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      height: 230px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .log-line {
+      margin: 0 0 3px;
+    }
+
+    .log-ts {
+      color: var(--log-muted);
+      margin-right: 8px;
+      user-select: none;
+    }
+
+    .log-line.warning .log-msg { color: var(--log-warn); }
+    .log-line.error .log-msg { color: var(--log-err); }
+
+    /* CLI preview */
+    .cli-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      word-break: break-all;
+      margin: 8px 0 0;
+    }
+
+    /* History list */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .history-empty {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .history-item {
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .history-item:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .history-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .history-name {
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .history-meta {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-links {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 50;
+      background: #111827;
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 960px) {
+      .workbench {
+        grid-template-columns: 1fr;
+        padding: 0 14px;
+        margin-top: 14px;
+      }
+      .topbar-inner {
+        padding: 0 14px;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .section {
+        padding: 16px;
+      }
+      .action-bar {
+        padding: 14px 16px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner {
+        height: auto;
+        padding: 10px 14px;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+      }
+      .brand-title {
+        font-size: 16px;
+      }
+      .field-grid,
+      .advanced-body,
+      .checkbox-group,
+      .stage-list {
+        grid-template-columns: 1fr;
+      }
+      .segmented {
+        grid-template-columns: 1fr;
+      }
+      .input-row {
+        flex-wrap: wrap;
+      }
+      .input-row > .btn {
+        flex: 1 1 auto;
+      }
+      .metrics-strip {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 5h7"></path>
+            <path d="M7.5 3v2"></path>
+            <path d="M5 9c.8 2.4 2.4 4.4 4.8 5.8"></path>
+            <path d="M10 9c-.7 2.7-2.6 5-5.5 6.5"></path>
+            <path d="M13 19l4-10 4 10"></path>
+            <path d="M14.6 15.5h4.8"></path>
+          </svg>
+        </span>
+        <h1 class="brand-title">BabelDOC 文献翻译工作台</h1>
+        <span class="brand-sub">英文 PDF 学术文献转中文排版工具</span>
+      </div>
+      <div class="topbar-status">
+        <span class="engine-indicator" id="engineIndicator">
+          <span class="status-dot" id="engineDot"></span>
+          <span id="engineText">正在检测本地引擎...</span>
+        </span>
+        <span class="engine-indicator" id="ocrIndicator" style="display:none;">
+          <span class="status-dot" id="ocrDot"></span>
+          <span id="ocrText">OCR 检测中</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <div class="offline-notice" id="offlineNotice">
+    <div class="offline-box">
+      <span>当前为直接打开的静态 HTML 离线模式。双击同目录的 <strong>启动PDF翻译工具.bat</strong> 后在本地服务中打开，即可启用一键翻译、实时进度与原生文件选择框；当前模式下仍可生成并复制完整命令。</span>
+      <button type="button" class="btn btn-sm" id="copyCliBannerBtn">复制 PowerShell 命令</button>
+    </div>
+  </div>
+
+  <main class="workbench">
+    <!-- Left column: Configuration form -->
+    <form class="sheet" id="translateForm" autocomplete="off">
+      <!-- Model API Section -->
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">模型与接口配置</h2>
+          <span class="section-hint">兼容 OpenAI 协议接口</span>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label" for="providerPreset">常用服务预设</label>
+            <select id="providerPreset">
+              <option value="zhipu">智谱 BigModel (GLM)</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="openai">OpenAI 官方</option>
+              <option value="siliconflow">硅基流动 SiliconFlow</option>
+              <option value="dashscope">阿里云通义千问 DashScope</option>
+              <option value="custom">自定义 OpenAI 兼容接口</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="modelName">模型名称<span class="req-mark">*</span></label>
+            <input
+              type="text"
+              id="modelName"
+              list="modelSuggestions"
+              placeholder="例如 glm-4.7-flashx / deepseek-chat / gpt-4o-mini"
+              required
+            />
+            <datalist id="modelSuggestions"></datalist>
+          </div>
+
+          <div class="field full">
+            <label class="field-label" for="apiBaseUrl">模型 API 地址 (Base URL)<span class="req-mark">*</span></label>
+            <input
+              type="text"
+              id="apiBaseUrl"
+              placeholder="例如 https://open.bigmodel.cn/api/paas/v4"
+              required
+            />
+          </div>
+
+          <div class="field full">
+            <div class="field-label-row">
+              <label class="field-label" for="apiKey">API Key<span class="req-mark">*</span></label>
+              <label class="check-row">
+                <input type="checkbox" id="rememberKey" />
+                <span>在本机浏览器记住 Key</span>
+              </label>
+            </div>
+            <div class="input-row">
+              <div class="input-wrap">
+                <input
+                  type="password"
+                  id="apiKey"
+                  placeholder="粘贴模型 API Key（仅传给本地翻译进程，不写入日志）"
+                  required
+                />
+                <button type="button" class="icon-toggle" id="toggleKeyBtn" title="显示或隐藏 API Key" aria-label="显示或隐藏 API Key">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
+              <button type="button" class="btn" id="testApiBtn">测试连接</button>
+            </div>
+            <div class="inline-feedback" id="apiTestFeedback"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Source & Output Section -->
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">源文献与输出设置</h2>
+          <span class="section-hint">默认英文译为中文</span>
+        </div>
+
+        <div class="field-grid">
+          <div class="field full">
+            <div class="field-label-row">
+              <label class="field-label" for="sourceFile">源 PDF 文件路径<span class="req-mark">*</span></label>
+              <span class="field-meta" id="sourceMeta"></span>
+            </div>
+            <div class="input-row">
+              <input
+                type="text"
+                id="sourceFile"
+                placeholder="输入或选择英文 PDF 文献的完整路径"
+                required
+              />
+              <button type="button" class="btn" id="pickSourceBtn">选择文件</button>
+            </div>
+            <div class="input-row" id="quickPickRow" style="display:none; margin-top:4px;">
+              <select id="quickPdfSelect" aria-label="从程序目录快速选择文献">
+                <option value="">或从程序目录快速选择已有文献...</option>
+              </select>
+            </div>
+            <div class="inline-feedback" id="sourceFeedback"></div>
+          </div>
+
+          <div class="field full">
+            <div class="field-label-row">
+              <label class="field-label" for="outputPath">输出文件路径或目录<span class="req-mark">*</span></label>
+              <span class="field-meta">填文件夹按原名输出，填 .pdf 按指定文件名输出</span>
+            </div>
+            <div class="input-row">
+              <input
+                type="text"
+                id="outputPath"
+                placeholder="默认保存到程序目录下的 output 文件夹，也可指定 .pdf 文件路径"
+                required
+              />
+              <button type="button" class="btn" id="pickDirBtn">选文件夹</button>
+              <button type="button" class="btn" id="pickSaveBtn">另存为</button>
+            </div>
+          </div>
+
+          <div class="field full">
+            <label class="field-label">翻译版本选择</label>
+            <div class="segmented" role="radiogroup" aria-label="翻译版本选择">
+              <label>
+                <input type="radio" name="versionMode" value="mono" />
+                <span class="seg-title">纯中文</span>
+                <span class="seg-desc">仅输出中文译文版</span>
+              </label>
+              <label>
+                <input type="radio" name="versionMode" value="dual" />
+                <span class="seg-title">中英对照</span>
+                <span class="seg-desc">原文与译文双语对照</span>
+              </label>
+              <label>
+                <input type="radio" name="versionMode" value="both" checked />
+                <span class="seg-title">双版本</span>
+                <span class="seg-desc">同时输出以上两份</span>
+              </label>
+            </div>
+
+            <div class="preview-list" id="outputPreviewBox">
+              <div class="preview-list-title">预计输出文件</div>
+              <div id="outputPreviewPaths" class="preview-path">请先选择源 PDF 文件</div>
+            </div>
+          </div>
+
+          <div class="field full">
+            <div class="field-label-row">
+              <label class="field-label" for="ocrStrategy">扫描件 (Scanned PDF) 处理策略</label>
+              <span class="field-meta" id="ocrRuntimeHint">支持自动识别纯图片扫描件与老文献隐形文字层</span>
+            </div>
+            <select id="ocrStrategy">
+              <option value="auto">智能自动（推荐：含文字层自动兼容，纯图片先跑 OCRmyPDF）</option>
+              <option value="force_ocr">强制 OCRmyPDF 重建文字层（适合旧文献原 OCR 错字多时）</option>
+              <option value="workaround_only">仅开启 BabelDOC 扫描件覆盖（不调用 OCRmyPDF）</option>
+              <option value="off">关闭扫描件兼容（严格模式，遇扫描件直接报错）</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Advanced options -->
+      <section class="section">
+        <details class="advanced-panel" id="advancedDetails">
+          <summary>
+            <span>高级翻译参数（页码测试、QPS 限速、缓存与思考模式）</span>
+            <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </summary>
+
+          <div class="advanced-body">
+            <div class="field">
+              <label class="field-label" for="pagesInput">翻译页码范围（留空译全文）</label>
+              <input type="text" id="pagesInput" placeholder="例如 1 或 1-3 或 1,3,5-8" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="qpsInput">接口并发 QPS 限制</label>
+              <input type="number" id="qpsInput" min="1" max="30" value="5" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="thinkingMode">推理思考模式</label>
+              <select id="thinkingMode">
+                <option value="disabled">关闭思考（推荐）</option>
+                <option value="">默认不发送</option>
+                <option value="enabled">开启思考</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="watermarkMode">译文水印设置</label>
+              <select id="watermarkMode">
+                <option value="no_watermark">无水印 (推荐)</option>
+                <option value="watermarked">保留 BabelDOC 水印</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="langIn">源语言代码</label>
+              <input type="text" id="langIn" value="en" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="langOut">目标语言代码</label>
+              <input type="text" id="langOut" value="zh" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="ocrLang">OCRmyPDF 识别语言 (-l)</label>
+              <input type="text" id="ocrLang" value="eng" placeholder="例如 eng 或 eng+chi_sim" />
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="workingDir">工作与缓存目录（断点续翻复用）</label>
+              <input type="text" id="workingDir" placeholder="留空使用默认工作目录" />
+            </div>
+
+            <div class="checkbox-group">
+              <label class="check-row">
+                <input type="checkbox" id="noSendTemp" checked />
+                <span>不发送 temperature 参数 (兼容部分模型)</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="autoExtractGlossary" checked />
+                <span>自动提取专业术语表保持译名一致</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="ocrDeskew" checked />
+                <span>OCRmyPDF 自动纠偏歪斜扫描页 (--deskew)</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="alternatingDual" />
+                <span>中英对照采用逐页交替排版（默认左右并排）</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="onlyTranslatedPages" />
+                <span>指定页码时仅输出被翻译的页面</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="ignoreCache" />
+                <span>忽略历史缓存（含 OCR 缓存）重新处理</span>
+              </label>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- Action bar -->
+      <div class="action-bar">
+        <span class="action-note" id="actionNote">配置自动保存于本机浏览器，支持断点续翻。</span>
+        <div class="action-buttons">
+          <button type="button" class="btn" id="copyCliBtn">复制命令</button>
+          <button type="submit" class="btn btn-primary" id="startBtn">开始翻译</button>
+          <button type="button" class="btn btn-danger" id="cancelBtn" style="display:none;">停止翻译</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Right column: Live monitor, outputs, history -->
+    <div style="display:flex; flex-direction:column; gap:20px; min-width:0;">
+      <section class="sheet">
+        <div class="section">
+          <div class="section-head">
+            <h2 class="section-title">翻译进度与结果</h2>
+            <span class="section-hint" id="jobStateText">等待开始</span>
+          </div>
+
+          <div class="monitor-top">
+            <div style="min-width:0;">
+              <div class="progress-stage" id="stageTitle">准备就绪</div>
+              <div class="progress-sub" id="stageSub">填写模型 API、源 PDF 与输出路径后点击「开始翻译」</div>
+            </div>
+            <div class="progress-pct" id="progressPct">0%</div>
+          </div>
+
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+
+          <div class="metrics-strip">
+            <div>
+              <div class="metric-label">已用时间</div>
+              <div class="metric-val" id="elapsedVal">00:00</div>
+            </div>
+            <div>
+              <div class="metric-label">当前阶段进度</div>
+              <div class="metric-val" id="stageCountVal">0 / 0</div>
+            </div>
+            <div>
+              <div class="metric-label">消耗 Token</div>
+              <div class="metric-val" id="tokenVal">待统计</div>
+            </div>
+          </div>
+
+          <div class="result-banner" id="resultBanner"></div>
+
+          <div class="output-files" id="outputFilesBox" style="display:none;"></div>
+
+          <ul class="stage-list" id="stageList" style="display:none;"></ul>
+
+          <div class="log-header">
+            <span class="log-title">运行日志</span>
+            <div style="display:flex; gap:10px;">
+              <button type="button" class="btn-link" id="toggleCliBtn">查看等效命令</button>
+              <button type="button" class="btn-link" id="clearLogBtn">清空日志</button>
+            </div>
+          </div>
+
+          <div class="log-console" id="logConsole" aria-live="polite">
+            <div class="log-line"><span class="log-ts">--:--:--</span><span class="log-msg">等待任务启动...</span></div>
+          </div>
+
+          <div id="cliPreviewWrap" style="display:none;">
+            <pre class="cli-box" id="cliPreviewText"></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="sheet">
+        <div class="section">
+          <div class="section-head">
+            <h2 class="section-title">最近翻译记录</h2>
+            <button type="button" class="btn-link" id="refreshHistoryBtn">刷新</button>
+          </div>
+          <div class="history-list" id="historyList">
+            <p class="history-empty">暂无历史翻译记录。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const PRESETS = {
+        zhipu: {
+          baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+          defaultModel: "glm-4.7-flashx",
+          models: ["glm-4.7-flashx", "glm-4.7-flash", "glm-4.5-air", "glm-4-flash", "glm-4-plus"],
+          thinking: "disabled",
+          noSendTemp: true,
+          qps: 5
+        },
+        deepseek: {
+          baseUrl: "https://api.deepseek.com/v1",
+          defaultModel: "deepseek-chat",
+          models: ["deepseek-chat", "deepseek-reasoner"],
+          thinking: "",
+          noSendTemp: false,
+          qps: 3
+        },
+        openai: {
+          baseUrl: "https://api.openai.com/v1",
+          defaultModel: "gpt-4o-mini",
+          models: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"],
+          thinking: "",
+          noSendTemp: false,
+          qps: 4
+        },
+        siliconflow: {
+          baseUrl: "https://api.siliconflow.cn/v1",
+          defaultModel: "Qwen/Qwen2.5-72B-Instruct",
+          models: ["Qwen/Qwen2.5-72B-Instruct", "deepseek-ai/DeepSeek-V3", "THUDM/GLM-4-9B-0414"],
+          thinking: "",
+          noSendTemp: false,
+          qps: 3
+        },
+        dashscope: {
+          baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+          defaultModel: "qwen-plus",
+          models: ["qwen-plus", "qwen-turbo", "qwen-max", "qwen-mt-plus"],
+          thinking: "",
+          noSendTemp: false,
+          qps: 3
+        },
+        custom: {
+          baseUrl: "",
+          defaultModel: "",
+          models: [],
+          thinking: "",
+          noSendTemp: false,
+          qps: 2
+        }
+      };
+
+      const STORAGE_KEY = "babeldoc_webui_prefs_v1";
+      const KEY_STORAGE = "babeldoc_webui_apikey_v1";
+
+      const els = {
+        form: document.getElementById("translateForm"),
+        engineDot: document.getElementById("engineDot"),
+        engineText: document.getElementById("engineText"),
+        ocrIndicator: document.getElementById("ocrIndicator"),
+        ocrDot: document.getElementById("ocrDot"),
+        ocrText: document.getElementById("ocrText"),
+        ocrRuntimeHint: document.getElementById("ocrRuntimeHint"),
+        offlineNotice: document.getElementById("offlineNotice"),
+        copyCliBannerBtn: document.getElementById("copyCliBannerBtn"),
+
+        providerPreset: document.getElementById("providerPreset"),
+        modelName: document.getElementById("modelName"),
+        modelSuggestions: document.getElementById("modelSuggestions"),
+        apiBaseUrl: document.getElementById("apiBaseUrl"),
+        apiKey: document.getElementById("apiKey"),
+        rememberKey: document.getElementById("rememberKey"),
+        toggleKeyBtn: document.getElementById("toggleKeyBtn"),
+        testApiBtn: document.getElementById("testApiBtn"),
+        apiTestFeedback: document.getElementById("apiTestFeedback"),
+
+        sourceFile: document.getElementById("sourceFile"),
+        sourceMeta: document.getElementById("sourceMeta"),
+        sourceFeedback: document.getElementById("sourceFeedback"),
+        pickSourceBtn: document.getElementById("pickSourceBtn"),
+        quickPickRow: document.getElementById("quickPickRow"),
+        quickPdfSelect: document.getElementById("quickPdfSelect"),
+
+        outputPath: document.getElementById("outputPath"),
+        pickDirBtn: document.getElementById("pickDirBtn"),
+        pickSaveBtn: document.getElementById("pickSaveBtn"),
+        outputPreviewPaths: document.getElementById("outputPreviewPaths"),
+
+        pagesInput: document.getElementById("pagesInput"),
+        qpsInput: document.getElementById("qpsInput"),
+        thinkingMode: document.getElementById("thinkingMode"),
+        watermarkMode: document.getElementById("watermarkMode"),
+        langIn: document.getElementById("langIn"),
+        langOut: document.getElementById("langOut"),
+        ocrStrategy: document.getElementById("ocrStrategy"),
+        ocrLang: document.getElementById("ocrLang"),
+        ocrDeskew: document.getElementById("ocrDeskew"),
+        workingDir: document.getElementById("workingDir"),
+        noSendTemp: document.getElementById("noSendTemp"),
+        autoExtractGlossary: document.getElementById("autoExtractGlossary"),
+        alternatingDual: document.getElementById("alternatingDual"),
+        onlyTranslatedPages: document.getElementById("onlyTranslatedPages"),
+        ignoreCache: document.getElementById("ignoreCache"),
+
+        actionNote: document.getElementById("actionNote"),
+        copyCliBtn: document.getElementById("copyCliBtn"),
+        startBtn: document.getElementById("startBtn"),
+        cancelBtn: document.getElementById("cancelBtn"),
+
+        jobStateText: document.getElementById("jobStateText"),
+        stageTitle: document.getElementById("stageTitle"),
+        stageSub: document.getElementById("stageSub"),
+        progressPct: document.getElementById("progressPct"),
+        progressBar: document.getElementById("progressBar"),
+        progressFill: document.getElementById("progressFill"),
+        elapsedVal: document.getElementById("elapsedVal"),
+        stageCountVal: document.getElementById("stageCountVal"),
+        tokenVal: document.getElementById("tokenVal"),
+        resultBanner: document.getElementById("resultBanner"),
+        outputFilesBox: document.getElementById("outputFilesBox"),
+        stageList: document.getElementById("stageList"),
+        logConsole: document.getElementById("logConsole"),
+        toggleCliBtn: document.getElementById("toggleCliBtn"),
+        clearLogBtn: document.getElementById("clearLogBtn"),
+        cliPreviewWrap: document.getElementById("cliPreviewWrap"),
+        cliPreviewText: document.getElementById("cliPreviewText"),
+
+        historyList: document.getElementById("historyList"),
+        refreshHistoryBtn: document.getElementById("refreshHistoryBtn"),
+        toast: document.getElementById("toast")
+      };
+
+      let backendAvailable = false;
+      let currentJobId = null;
+      let eventSource = null;
+      let timerHandle = null;
+      let jobStartedAt = null;
+      let defaultOutputDir = ".\\output";
+      let defaultWorkingDir = ".\\work";
+      let toastTimer = null;
+
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
+      }
+
+      function stripQuotes(s) {
+        return (s || "").trim().replace(/^["']+|["']+$/g, "");
+      }
+
+      function getVersionMode() {
+        const checked = document.querySelector('input[name="versionMode"]:checked');
+        return checked ? checked.value : "both";
+      }
+
+      function setVersionMode(val) {
+        const target = document.querySelector(`input[name="versionMode"][value="${val}"]`);
+        if (target) target.checked = true;
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes && bytes !== 0) return "";
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+      }
+
+      function formatElapsed(seconds) {
+        const s = Math.max(0, Math.floor(seconds || 0));
+        const mins = Math.floor(s / 60);
+        const rem = s % 60;
+        return String(mins).padStart(2, "0") + ":" + String(rem).padStart(2, "0");
+      }
+
+      function formatClock(ts) {
+        if (!ts) return "--:--:--";
+        const d = new Date(ts * 1000);
+        return [d.getHours(), d.getMinutes(), d.getSeconds()]
+          .map(v => String(v).padStart(2, "0"))
+          .join(":");
+      }
+
+      function formatDateTime(ts) {
+        if (!ts) return "";
+        const d = new Date(ts * 1000);
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mi = String(d.getMinutes()).padStart(2, "0");
+        return `${mm}-${dd} ${hh}:${mi}`;
+      }
+
+      function splitPath(p) {
+        const cleaned = stripQuotes(p);
+        const idx = Math.max(cleaned.lastIndexOf("\\"), cleaned.lastIndexOf("/"));
+        const sep = cleaned.includes("/") && !cleaned.includes("\\") ? "/" : "\\";
+        const dir = idx >= 0 ? cleaned.slice(0, idx) : "";
+        const base = idx >= 0 ? cleaned.slice(idx + 1) : cleaned;
+        const dot = base.lastIndexOf(".");
+        const stem = dot > 0 ? base.slice(0, dot) : base;
+        return { cleaned, dir, base, stem, sep };
+      }
+
+      function updateModelSuggestions(presetKey) {
+        const preset = PRESETS[presetKey] || PRESETS.custom;
+        els.modelSuggestions.innerHTML = "";
+        preset.models.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          els.modelSuggestions.appendChild(opt);
+        });
+      }
+
+      function applyPreset(presetKey, forceOverwrite) {
+        const preset = PRESETS[presetKey] || PRESETS.custom;
+        updateModelSuggestions(presetKey);
+        if (forceOverwrite && presetKey !== "custom") {
+          els.apiBaseUrl.value = preset.baseUrl;
+          els.modelName.value = preset.defaultModel;
+          els.thinkingMode.value = preset.thinking;
+          els.noSendTemp.checked = preset.noSendTemp;
+          els.qpsInput.value = String(preset.qps);
+        }
+        updateOutputPreview();
+        updateCliPreview();
+        savePrefs();
+      }
+
+      function updateOutputPreview() {
+        const src = stripQuotes(els.sourceFile.value);
+        const out = stripQuotes(els.outputPath.value) || defaultOutputDir;
+        const mode = getVersionMode();
+        const langOut = (els.langOut.value || "zh").trim().replace(/_/g, "-");
+
+        if (!src) {
+          els.outputPreviewPaths.textContent = "请先选择源 PDF 文件以预览最终输出路径";
+          return;
+        }
+
+        const srcParts = splitPath(src);
+        const isFile = out.toLowerCase().endsWith(".pdf");
+        const lines = [];
+
+        if (isFile) {
+          const outParts = splitPath(out);
+          const prefix = outParts.dir ? outParts.dir + outParts.sep : "";
+          if (mode === "mono") {
+            lines.push(`纯中文版：${out}`);
+          } else if (mode === "dual") {
+            lines.push(`中英对照版：${out}`);
+          } else {
+            lines.push(`纯中文版：${prefix}${outParts.stem}_纯中文.pdf`);
+            lines.push(`中英对照版：${prefix}${outParts.stem}_中英对照.pdf`);
+          }
+        } else {
+          const cleanDir = out.replace(/[\\/]+$/, "");
+          const sep = cleanDir.includes("/") && !cleanDir.includes("\\") ? "/" : "\\";
+          const wmTag = els.watermarkMode.value === "no_watermark" ? ".no_watermark" : "";
+          if (mode === "mono" || mode === "both") {
+            lines.push(`纯中文版：${cleanDir}${sep}${srcParts.stem}${wmTag}.${langOut}.mono.pdf`);
+          }
+          if (mode === "dual" || mode === "both") {
+            lines.push(`中英对照版：${cleanDir}${sep}${srcParts.stem}${wmTag}.${langOut}.dual.pdf`);
+          }
+        }
+        els.outputPreviewPaths.textContent = lines.join("\n");
+      }
+
+      function buildPowerShellCommand(maskKey) {
+        const src = stripQuotes(els.sourceFile.value) || "D:\\path\\to\\paper.pdf";
+        let out = stripQuotes(els.outputPath.value) || defaultOutputDir;
+        if (out.toLowerCase().endsWith(".pdf")) {
+          out = splitPath(out).dir || defaultOutputDir;
+        }
+        const baseUrl = els.apiBaseUrl.value.trim();
+        const model = els.modelName.value.trim() || "glm-4.7-flashx";
+        const keyVal = maskKey
+          ? "$env:OPENAI_API_KEY"
+          : (els.apiKey.value.trim() ? `"${els.apiKey.value.trim()}"` : "$env:OPENAI_API_KEY");
+        const mode = getVersionMode();
+        const langIn = (els.langIn.value || "en").trim();
+        const langOut = (els.langOut.value || "zh").trim();
+        const qps = Math.max(1, parseInt(els.qpsInput.value || "1", 10));
+        const pages = els.pagesInput.value.trim();
+        const workDir = stripQuotes(els.workingDir.value) || defaultWorkingDir;
+        const ocrStrategy = els.ocrStrategy.value || "auto";
+        const ocrLang = (els.ocrLang.value || "eng").trim();
+        const ocrDeskew = els.ocrDeskew.checked;
+
+        let prefixCmd = "";
+        let targetSrc = src;
+        if (ocrStrategy === "force_ocr") {
+          const ocrTmp = `${workDir}\\ocr_preprocessed.pdf`;
+          const ocrArgs = [
+            "ocrmypdf --force-ocr --output-type pdf -O 0",
+            `-l ${ocrLang}`,
+            ocrDeskew ? "--deskew" : "",
+            pages ? `--pages "${pages}"` : "",
+            `"${src}" "${ocrTmp}"`
+          ].filter(Boolean).join(" ");
+          prefixCmd = `# 第 1 步：OCRmyPDF 重建双层透明文字\n${ocrArgs}\n\n# 第 2 步：BabelDOC 覆盖翻译\n`;
+          targetSrc = ocrTmp;
+        }
+
+        const args = [
+          "babeldoc `",
+          "  --openai `",
+          `  --openai-model "${model}" \``,
+        ];
+        if (baseUrl) args.push(`  --openai-base-url "${baseUrl}" \``);
+        args.push(`  --openai-api-key ${keyVal} \``);
+        if (els.thinkingMode.value) args.push(`  --openai-thinking ${els.thinkingMode.value} \``);
+        if (els.noSendTemp.checked) args.push("  --no-send-temperature `");
+        args.push(`  --lang-in ${langIn} \``);
+        args.push(`  --lang-out ${langOut} \``);
+        args.push(`  --qps ${qps} \``);
+        if (mode === "mono") args.push("  --no-dual `");
+        if (mode === "dual") args.push("  --no-mono `");
+        if (ocrStrategy === "force_ocr") {
+          args.push("  --ocr-workaround `");
+        } else if (ocrStrategy === "auto" || ocrStrategy === "workaround_only") {
+          args.push("  --auto-enable-ocr-workaround `");
+        }
+        if (els.watermarkMode.value) args.push(`  --watermark-output-mode ${els.watermarkMode.value} \``);
+        if (pages) args.push(`  --pages "${pages}" \``);
+        if (pages && els.onlyTranslatedPages.checked) args.push("  --only-include-translated-page `");
+        if (els.alternatingDual.checked) args.push("  --use-alternating-pages-dual `");
+        if (!els.autoExtractGlossary.checked) args.push("  --no-auto-extract-glossary `");
+        if (els.ignoreCache.checked) args.push("  --ignore-cache `");
+        if (workDir) args.push(`  --working-dir "${workDir}" \``);
+        args.push(`  --files "${targetSrc}" \``);
+        args.push(`  --output "${out}"`);
+        return prefixCmd + args.join("\n");
+      }
+
+      function updateCliPreview() {
+        els.cliPreviewText.textContent = buildPowerShellCommand(true);
+      }
+
+      function collectPayload() {
+        return {
+          api_base_url: els.apiBaseUrl.value.trim(),
+          api_key: els.apiKey.value.trim(),
+          model: els.modelName.value.trim(),
+          source_file: stripQuotes(els.sourceFile.value),
+          output_path: stripQuotes(els.outputPath.value) || defaultOutputDir,
+          version_mode: getVersionMode(),
+          lang_in: (els.langIn.value || "en").trim(),
+          lang_out: (els.langOut.value || "zh").trim(),
+          pages: els.pagesInput.value.trim(),
+          qps: Math.max(1, parseInt(els.qpsInput.value || "1", 10)),
+          openai_thinking: els.thinkingMode.value,
+          watermark_mode: els.watermarkMode.value,
+          working_dir: stripQuotes(els.workingDir.value) || defaultWorkingDir,
+          no_send_temperature: els.noSendTemp.checked,
+          auto_extract_glossary: els.autoExtractGlossary.checked,
+          use_alternating_pages_dual: els.alternatingDual.checked,
+          only_include_translated_page: els.onlyTranslatedPages.checked,
+          ignore_cache: els.ignoreCache.checked,
+          ocr_strategy: els.ocrStrategy.value || "auto",
+          ocr_lang: (els.ocrLang.value || "eng").trim(),
+          ocr_deskew: els.ocrDeskew.checked
+        };
+      }
+
+      function savePrefs() {
+        try {
+          const prefs = {
+            preset: els.providerPreset.value,
+            model: els.modelName.value,
+            apiBaseUrl: els.apiBaseUrl.value,
+            rememberKey: els.rememberKey.checked,
+            sourceFile: els.sourceFile.value,
+            outputPath: els.outputPath.value,
+            versionMode: getVersionMode(),
+            pages: els.pagesInput.value,
+            qps: els.qpsInput.value,
+            thinkingMode: els.thinkingMode.value,
+            watermarkMode: els.watermarkMode.value,
+            langIn: els.langIn.value,
+            langOut: els.langOut.value,
+            workingDir: els.workingDir.value,
+            noSendTemp: els.noSendTemp.checked,
+            autoExtractGlossary: els.autoExtractGlossary.checked,
+            alternatingDual: els.alternatingDual.checked,
+            onlyTranslatedPages: els.onlyTranslatedPages.checked,
+            ignoreCache: els.ignoreCache.checked,
+            ocrStrategy: els.ocrStrategy.value,
+            ocrLang: els.ocrLang.value,
+            ocrDeskew: els.ocrDeskew.checked
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+          if (els.rememberKey.checked && els.apiKey.value.trim()) {
+            localStorage.setItem(KEY_STORAGE, els.apiKey.value.trim());
+          } else {
+            localStorage.removeItem(KEY_STORAGE);
+          }
+        } catch (_e) {
+          // Ignore storage errors in restricted contexts
+        }
+      }
+
+      function loadPrefs() {
+        let loaded = null;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) loaded = JSON.parse(raw);
+        } catch (_e) {
+          loaded = null;
+        }
+
+        if (!loaded) {
+          els.providerPreset.value = "zhipu";
+          applyPreset("zhipu", true);
+          els.outputPath.value = defaultOutputDir;
+          els.workingDir.value = defaultWorkingDir;
+          return;
+        }
+
+        els.providerPreset.value = loaded.preset || "zhipu";
+        updateModelSuggestions(els.providerPreset.value);
+        els.modelName.value = loaded.model ?? PRESETS.zhipu.defaultModel;
+        els.apiBaseUrl.value = loaded.apiBaseUrl ?? PRESETS.zhipu.baseUrl;
+        els.rememberKey.checked = Boolean(loaded.rememberKey);
+        if (els.rememberKey.checked) {
+          try {
+            els.apiKey.value = localStorage.getItem(KEY_STORAGE) || "";
+          } catch (_e) {}
+        }
+        els.sourceFile.value = loaded.sourceFile || "";
+        els.outputPath.value = loaded.outputPath || defaultOutputDir;
+        setVersionMode(loaded.versionMode || "both");
+        els.pagesInput.value = loaded.pages || "";
+        els.qpsInput.value = loaded.qps || "5";
+        els.thinkingMode.value = loaded.thinkingMode ?? "disabled";
+        els.watermarkMode.value = loaded.watermarkMode || "no_watermark";
+        els.langIn.value = loaded.langIn || "en";
+        els.langOut.value = loaded.langOut || "zh";
+        els.workingDir.value = loaded.workingDir || defaultWorkingDir;
+        els.noSendTemp.checked = loaded.noSendTemp !== undefined ? Boolean(loaded.noSendTemp) : true;
+        els.autoExtractGlossary.checked = loaded.autoExtractGlossary !== undefined ? Boolean(loaded.autoExtractGlossary) : true;
+        els.alternatingDual.checked = Boolean(loaded.alternatingDual);
+        els.onlyTranslatedPages.checked = Boolean(loaded.onlyTranslatedPages);
+        els.ignoreCache.checked = Boolean(loaded.ignoreCache);
+        els.ocrStrategy.value = loaded.ocrStrategy || "auto";
+        els.ocrLang.value = loaded.ocrLang || "eng";
+        els.ocrDeskew.checked = loaded.ocrDeskew !== undefined ? Boolean(loaded.ocrDeskew) : true;
+      }
+
+      async function apiFetch(url, options) {
+        const res = await fetch(url, {
+          headers: { "Content-Type": "application/json" },
+          ...options
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok && !data.error) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return data;
+      }
+
+      async function inspectSourceFile() {
+        const p = stripQuotes(els.sourceFile.value);
+        if (p !== els.sourceFile.value) {
+          els.sourceFile.value = p;
+        }
+        updateOutputPreview();
+        updateCliPreview();
+        savePrefs();
+
+        if (!p) {
+          els.sourceMeta.textContent = "";
+          els.sourceFeedback.textContent = "";
+          els.sourceFeedback.className = "inline-feedback";
+          return;
+        }
+        if (!backendAvailable) {
+          els.sourceMeta.textContent = "";
+          return;
+        }
+        try {
+          const info = await apiFetch("/api/pdf-info", {
+            method: "POST",
+            body: JSON.stringify({ path: p })
+          });
+          if (info.exists) {
+            const parts = [];
+            if (info.pages) parts.push(`${info.pages} 页`);
+            if (info.size_bytes) parts.push(formatBytes(info.size_bytes));
+            els.sourceMeta.textContent = parts.join(" · ");
+
+            const notes = [];
+            if (info.scan_label) {
+              const avgNote = typeof info.avg_chars_per_page === "number"
+                ? `（均页约 ${Math.round(info.avg_chars_per_page)} 字符）`
+                : "";
+              notes.push(`文档类型：${info.scan_label}${avgNote}`);
+            }
+            if (info.title) notes.push(`标题：${info.title}`);
+            els.sourceFeedback.textContent = notes.join(" | ");
+            if (info.scan_kind === "scanned_image_only") {
+              els.sourceFeedback.className = "inline-feedback warn";
+            } else if (info.scan_kind === "scanned_with_text") {
+              els.sourceFeedback.className = "inline-feedback ok";
+            } else {
+              els.sourceFeedback.className = "inline-feedback ok";
+            }
+          } else {
+            els.sourceMeta.textContent = "";
+            els.sourceFeedback.textContent = info.error || "找不到该 PDF 文件";
+            els.sourceFeedback.className = "inline-feedback err";
+          }
+        } catch (_e) {
+          els.sourceMeta.textContent = "";
+        }
+      }
+
+      function setRunningUI(running) {
+        els.startBtn.style.display = running ? "none" : "inline-flex";
+        els.cancelBtn.style.display = running ? "inline-flex" : "none";
+        els.testApiBtn.disabled = running || !backendAvailable;
+        els.pickSourceBtn.disabled = running || !backendAvailable;
+        els.pickDirBtn.disabled = running || !backendAvailable;
+        els.pickSaveBtn.disabled = running || !backendAvailable;
+      }
+
+      function startElapsedTimer(startedAt) {
+        stopElapsedTimer();
+        jobStartedAt = startedAt || (Date.now() / 1000);
+        const tick = () => {
+          const diff = (Date.now() / 1000) - jobStartedAt;
+          els.elapsedVal.textContent = formatElapsed(diff);
+        };
+        tick();
+        timerHandle = setInterval(tick, 500);
+      }
+
+      function stopElapsedTimer(finalSeconds) {
+        if (timerHandle) {
+          clearInterval(timerHandle);
+          timerHandle = null;
+        }
+        if (typeof finalSeconds === "number") {
+          els.elapsedVal.textContent = formatElapsed(finalSeconds);
+        }
+      }
+
+      function renderLogs(logs) {
+        const box = els.logConsole;
+        const nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+        box.innerHTML = "";
+        if (!logs || logs.length === 0) {
+          const div = document.createElement("div");
+          div.className = "log-line";
+          div.innerHTML = '<span class="log-ts">--:--:--</span><span class="log-msg">暂无日志输出</span>';
+          box.appendChild(div);
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        for (const item of logs) {
+          const line = document.createElement("div");
+          line.className = "log-line " + (item.level || "info");
+          const ts = document.createElement("span");
+          ts.className = "log-ts";
+          ts.textContent = formatClock(item.ts);
+          const msg = document.createElement("span");
+          msg.className = "log-msg";
+          msg.textContent = item.message || "";
+          line.appendChild(ts);
+          line.appendChild(msg);
+          frag.appendChild(line);
+        }
+        box.appendChild(frag);
+        if (nearBottom) {
+          box.scrollTop = box.scrollHeight;
+        }
+      }
+
+      function renderStages(stages) {
+        if (!stages || stages.length === 0) {
+          els.stageList.style.display = "none";
+          return;
+        }
+        els.stageList.style.display = "grid";
+        els.stageList.innerHTML = "";
+        for (const st of stages) {
+          const li = document.createElement("li");
+          li.className = "stage-item " + (st.state || "pending");
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "stage-item-name";
+          nameSpan.title = st.label || st.name;
+          const dot = document.createElement("span");
+          dot.className = "stage-dot";
+          const txt = document.createElement("span");
+          txt.textContent = st.label || st.name;
+          nameSpan.appendChild(dot);
+          nameSpan.appendChild(txt);
+
+          const cnt = document.createElement("span");
+          cnt.className = "stage-count";
+          if (st.state === "done") {
+            cnt.textContent = "完成";
+          } else if (st.state === "active" && st.total > 0) {
+            cnt.textContent = `${st.current}/${st.total}`;
+          } else {
+            cnt.textContent = "";
+          }
+
+          li.appendChild(nameSpan);
+          li.appendChild(cnt);
+          els.stageList.appendChild(li);
+        }
+      }
+
+      async function openLocalPath(path, mode) {
+        if (!backendAvailable) {
+          showToast("请通过「启动PDF翻译工具.bat」启动后打开本地文件");
+          return;
+        }
+        try {
+          const res = await apiFetch("/api/open-path", {
+            method: "POST",
+            body: JSON.stringify({ path, mode })
+          });
+          if (!res.ok) {
+            showToast(res.error || "无法打开路径");
+          }
+        } catch (err) {
+          showToast("打开失败：" + err.message);
+        }
+      }
+
+      function renderOutputs(outputs) {
+        if (!outputs || outputs.length === 0) {
+          els.outputFilesBox.style.display = "none";
+          els.outputFilesBox.innerHTML = "";
+          return;
+        }
+        els.outputFilesBox.style.display = "flex";
+        els.outputFilesBox.innerHTML = "";
+
+        for (const item of outputs) {
+          const card = document.createElement("div");
+          card.className = "output-item";
+
+          const top = document.createElement("div");
+          top.className = "output-item-top";
+          const title = document.createElement("div");
+          title.className = "output-item-title";
+          title.textContent = `${item.label}：${item.name}`;
+          const meta = document.createElement("div");
+          meta.className = "output-item-meta";
+          meta.textContent = formatBytes(item.size_bytes);
+          top.appendChild(title);
+          top.appendChild(meta);
+
+          const pathEl = document.createElement("div");
+          pathEl.className = "output-item-path";
+          pathEl.textContent = item.path;
+
+          const actions = document.createElement("div");
+          actions.className = "output-item-actions";
+
+          const openBtn = document.createElement("button");
+          openBtn.type = "button";
+          openBtn.className = "btn btn-sm";
+          openBtn.textContent = "打开 PDF";
+          openBtn.addEventListener("click", () => openLocalPath(item.path, "open"));
+
+          const revealBtn = document.createElement("button");
+          revealBtn.type = "button";
+          revealBtn.className = "btn btn-sm";
+          revealBtn.textContent = "定位文件夹";
+          revealBtn.addEventListener("click", () => openLocalPath(item.path, "reveal"));
+
+          actions.appendChild(openBtn);
+          actions.appendChild(revealBtn);
+
+          card.appendChild(top);
+          card.appendChild(pathEl);
+          card.appendChild(actions);
+          els.outputFilesBox.appendChild(card);
+        }
+      }
+
+      function renderJobState(job) {
+        if (!job) return;
+        const pct = Math.min(100, Math.max(0, Number(job.overall_progress || 0)));
+        const pctRounded = pct >= 100 ? "100%" : pct.toFixed(1) + "%";
+
+        els.progressPct.textContent = pctRounded;
+        els.progressFill.style.width = pct + "%";
+        els.progressBar.setAttribute("aria-valuenow", String(Math.round(pct)));
+        els.stageTitle.textContent = job.stage_label || "处理中";
+
+        if (job.stage_total > 0) {
+          els.stageCountVal.textContent = `${job.stage_current} / ${job.stage_total}`;
+        } else {
+          els.stageCountVal.textContent = job.status === "completed" ? "全部完成" : "准备中";
+        }
+
+        if (job.tokens && typeof job.tokens.total === "number") {
+          const t = job.tokens;
+          const totalAll = (t.total || 0) + (t.term_total || 0);
+          els.tokenVal.textContent = totalAll > 0 ? totalAll.toLocaleString() : "0 (缓存命中)";
+        } else if (job.status === "running") {
+          els.tokenVal.textContent = "统计中";
+        }
+
+        renderStages(job.stages);
+        renderLogs(job.logs);
+        renderOutputs(job.outputs);
+
+        els.progressFill.classList.remove("done", "err");
+        els.resultBanner.className = "result-banner";
+        els.resultBanner.textContent = "";
+
+        if (job.status === "running" || job.status === "queued") {
+          els.jobStateText.textContent = "翻译进行中";
+          const srcName = job.summary ? job.summary.source_name : "";
+          els.stageSub.textContent = srcName
+            ? `正在处理：${srcName}（模型：${job.summary.model}）`
+            : "正在执行 BabelDOC 翻译管线...";
+          setRunningUI(true);
+          if (!timerHandle) startElapsedTimer(job.started_at);
+        } else if (job.status === "completed") {
+          els.jobStateText.textContent = "已完成";
+          els.stageTitle.textContent = "翻译全部完成";
+          els.stageSub.textContent = `总计耗时 ${job.total_seconds ?? "--"} 秒，生成 ${(job.outputs || []).length} 个 PDF 文件`;
+          els.progressFill.classList.add("done");
+          els.resultBanner.className = "result-banner visible ok";
+          const t = job.tokens || {};
+          const tokenNote = t.total
+            ? `总 Token ${((t.total || 0) + (t.term_total || 0)).toLocaleString()}（输入 ${(t.prompt || 0).toLocaleString()}，输出 ${(t.completion || 0).toLocaleString()}，缓存命中 ${(t.cache_hit || 0).toLocaleString()}）`
+            : "已完成 PDF 生成。";
+          els.resultBanner.textContent = `翻译成功！${tokenNote}`;
+          setRunningUI(false);
+          stopElapsedTimer(job.total_seconds);
+          closeEventStream();
+          loadHistory();
+        } else if (job.status === "cancelled") {
+          els.jobStateText.textContent = "已停止";
+          els.stageTitle.textContent = "翻译已停止";
+          els.stageSub.textContent = "可随时重新点击「开始翻译」从缓存继续";
+          els.resultBanner.className = "result-banner visible warn";
+          els.resultBanner.textContent = job.error_message || "任务已手动停止。";
+          setRunningUI(false);
+          stopElapsedTimer(job.total_seconds);
+          closeEventStream();
+        } else if (job.status === "error") {
+          els.jobStateText.textContent = "执行失败";
+          els.stageTitle.textContent = "翻译遇到错误";
+          els.stageSub.textContent = "请检查下方错误原因与运行日志";
+          els.progressFill.classList.add("err");
+          els.resultBanner.className = "result-banner visible err";
+          els.resultBanner.textContent = job.error_message || "翻译失败，请查看运行日志。";
+          setRunningUI(false);
+          stopElapsedTimer(job.total_seconds);
+          closeEventStream();
+        }
+      }
+
+      function closeEventStream() {
+        if (eventSource) {
+          eventSource.close();
+          eventSource = null;
+        }
+      }
+
+      function subscribeJob(jobId) {
+        closeEventStream();
+        currentJobId = jobId;
+        eventSource = new EventSource(`/api/translate/stream?job_id=${encodeURIComponent(jobId)}`);
+        eventSource.onmessage = (evt) => {
+          try {
+            const job = JSON.parse(evt.data);
+            renderJobState(job);
+          } catch (_e) {}
+        };
+        eventSource.onerror = () => {
+          if (!currentJobId) return;
+          // Fallback one-shot fetch in case SSE closed at finish
+          apiFetch(`/api/translate/job?job_id=${encodeURIComponent(currentJobId)}`)
+            .then(res => {
+              if (res && res.job) {
+                renderJobState(res.job);
+              }
+            })
+            .catch(() => {});
+        };
+      }
+
+      async function loadHistory() {
+        if (!backendAvailable) return;
+        try {
+          const data = await apiFetch("/api/history");
+          const items = (data && data.items) || [];
+          els.historyList.innerHTML = "";
+          if (items.length === 0) {
+            els.historyList.innerHTML = '<p class="history-empty">暂无历史翻译记录。</p>';
+            return;
+          }
+          const verMap = { mono: "纯中文", dual: "中英对照", both: "双版本" };
+          for (const rec of items.slice(0, 8)) {
+            const row = document.createElement("div");
+            row.className = "history-item";
+
+            const top = document.createElement("div");
+            top.className = "history-top";
+            const name = document.createElement("span");
+            name.className = "history-name";
+            name.textContent = rec.source_name || rec.source_file;
+            const timeEl = document.createElement("span");
+            timeEl.className = "history-meta";
+            timeEl.textContent = formatDateTime(rec.finished_at);
+            top.appendChild(name);
+            top.appendChild(timeEl);
+
+            const meta = document.createElement("div");
+            meta.className = "history-meta";
+            const metaBits = [
+              verMap[rec.version_mode] || rec.version_mode,
+              rec.model || "",
+              rec.pages ? `页码 ${rec.pages}` : "全文",
+              rec.total_seconds ? `${rec.total_seconds}s` : ""
+            ].filter(Boolean);
+            meta.textContent = metaBits.join(" · ");
+
+            const links = document.createElement("div");
+            links.className = "history-links";
+            for (const out of (rec.outputs || [])) {
+              const btnOpen = document.createElement("button");
+              btnOpen.type = "button";
+              btnOpen.className = "btn-link";
+              btnOpen.textContent = `打开${out.label}`;
+              btnOpen.addEventListener("click", () => openLocalPath(out.path, "open"));
+              links.appendChild(btnOpen);
+
+              const btnReveal = document.createElement("button");
+              btnReveal.type = "button";
+              btnReveal.className = "btn-link";
+              btnReveal.textContent = "定位";
+              btnReveal.addEventListener("click", () => openLocalPath(out.path, "reveal"));
+              links.appendChild(btnReveal);
+            }
+
+            row.appendChild(top);
+            row.appendChild(meta);
+            if (links.childNodes.length > 0) row.appendChild(links);
+            els.historyList.appendChild(row);
+          }
+        } catch (_e) {}
+      }
+
+      async function copyCliToClipboard() {
+        const cmd = buildPowerShellCommand(true);
+        try {
+          await navigator.clipboard.writeText(cmd);
+          showToast("已复制 BabelDOC PowerShell 命令（API Key 已使用环境变量占位）");
+        } catch (_e) {
+          els.cliPreviewWrap.style.display = "block";
+          showToast("浏览器禁止自动剪贴板写入，已在右侧展开命令供手动复制");
+        }
+      }
+
+      async function initBackend() {
+        const isHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+        if (!isHttp) {
+          setOfflineMode();
+          return;
+        }
+        try {
+          const data = await apiFetch("/api/status");
+          backendAvailable = true;
+          els.offlineNotice.classList.remove("visible");
+
+          if (data.default_output_dir) {
+            defaultOutputDir = data.default_output_dir;
+            if (!els.outputPath.value.trim() || els.outputPath.value.trim() === ".\\output") {
+              els.outputPath.value = defaultOutputDir;
+            }
+          }
+          if (data.default_working_dir) {
+            defaultWorkingDir = data.default_working_dir;
+            if (!els.workingDir.value.trim() || els.workingDir.value.trim() === ".\\work") {
+              els.workingDir.value = defaultWorkingDir;
+            }
+          }
+
+          const rt = data.runtime || {};
+          if (rt.ready) {
+            els.engineDot.className = "status-dot ready";
+            els.engineText.textContent = `BabelDOC v${rt.version} 已就绪`;
+          } else {
+            els.engineDot.className = "status-dot error";
+            els.engineText.textContent = "未检测到 BabelDOC 引擎";
+          }
+
+          const ocr = rt.ocr || {};
+          els.ocrIndicator.style.display = "inline-flex";
+          if (ocr.ready) {
+            els.ocrDot.className = "status-dot ready";
+            els.ocrText.textContent = `OCRmyPDF v${ocr.ocrmypdf_version}`;
+            els.ocrRuntimeHint.textContent = `OCRmyPDF v${ocr.ocrmypdf_version} + Tesseract ${ocr.tesseract_version} 已就绪`;
+          } else {
+            els.ocrDot.className = "status-dot offline";
+            const miss = (ocr.missing && ocr.missing.length) ? ocr.missing.join(" / ") : "OCR 组件";
+            els.ocrText.textContent = `OCR 缺少 ${miss}`;
+            els.ocrRuntimeHint.textContent = `缺少 ${miss}（含文字层扫描件仍可直接翻译）`;
+          }
+
+          const pdfs = data.workspace_pdfs || [];
+          if (pdfs.length > 0) {
+            els.quickPickRow.style.display = "flex";
+            els.quickPdfSelect.innerHTML = '<option value="">或从程序目录快速选择已有文献...</option>';
+            for (const f of pdfs) {
+              const opt = document.createElement("option");
+              opt.value = f.path;
+              opt.textContent = `${f.name} (${formatBytes(f.size_bytes)})`;
+              els.quickPdfSelect.appendChild(opt);
+            }
+          }
+
+          updateOutputPreview();
+          updateCliPreview();
+          if (els.sourceFile.value.trim()) {
+            inspectSourceFile();
+          }
+          if (data.active_job) {
+            renderJobState(data.active_job);
+            if (data.active_job.status === "running" || data.active_job.status === "queued") {
+              subscribeJob(data.active_job.job_id);
+            }
+          }
+          loadHistory();
+        } catch (_err) {
+          setOfflineMode();
+        }
+      }
+
+      function setOfflineMode() {
+        backendAvailable = false;
+        els.engineDot.className = "status-dot offline";
+        els.engineText.textContent = "离线静态模式（请运行启动脚本）";
+        els.offlineNotice.classList.add("visible");
+        els.testApiBtn.disabled = true;
+        els.pickSourceBtn.disabled = true;
+        els.pickDirBtn.disabled = true;
+        els.pickSaveBtn.disabled = true;
+        els.actionNote.textContent = "当前未连接本地服务：点击「复制命令」可直接在 PowerShell 运行。";
+        updateOutputPreview();
+        updateCliPreview();
+      }
+
+      /* Event bindings */
+      els.providerPreset.addEventListener("change", () => {
+        applyPreset(els.providerPreset.value, true);
+      });
+
+      els.toggleKeyBtn.addEventListener("click", () => {
+        const isPwd = els.apiKey.type === "password";
+        els.apiKey.type = isPwd ? "text" : "password";
+      });
+
+      els.quickPdfSelect.addEventListener("change", () => {
+        if (els.quickPdfSelect.value) {
+          els.sourceFile.value = els.quickPdfSelect.value;
+          inspectSourceFile();
+        }
+      });
+
+      els.sourceFile.addEventListener("blur", inspectSourceFile);
+      els.sourceFile.addEventListener("input", () => {
+        updateOutputPreview();
+        updateCliPreview();
+      });
+
+      const persistFields = [
+        els.modelName, els.apiBaseUrl, els.apiKey, els.rememberKey,
+        els.outputPath, els.pagesInput, els.qpsInput, els.thinkingMode,
+        els.watermarkMode, els.langIn, els.langOut, els.workingDir,
+        els.noSendTemp, els.autoExtractGlossary, els.alternatingDual,
+        els.onlyTranslatedPages, els.ignoreCache,
+        els.ocrStrategy, els.ocrLang, els.ocrDeskew
+      ];
+      for (const el of persistFields) {
+        const evtName = (el.type === "checkbox" || el.tagName === "SELECT") ? "change" : "input";
+        el.addEventListener(evtName, () => {
+          updateOutputPreview();
+          updateCliPreview();
+          savePrefs();
+        });
+      }
+
+      document.querySelectorAll('input[name="versionMode"]').forEach(radio => {
+        radio.addEventListener("change", () => {
+          updateOutputPreview();
+          updateCliPreview();
+          savePrefs();
+        });
+      });
+
+      els.pickSourceBtn.addEventListener("click", async () => {
+        if (!backendAvailable) return;
+        els.pickSourceBtn.disabled = true;
+        try {
+          const res = await apiFetch("/api/pick-file", {
+            method: "POST",
+            body: JSON.stringify({ initial_dir: els.sourceFile.value })
+          });
+          if (res.ok && res.path) {
+            els.sourceFile.value = res.path;
+            await inspectSourceFile();
+          }
+        } catch (err) {
+          showToast("打开文件框失败：" + err.message);
+        } finally {
+          els.pickSourceBtn.disabled = false;
+        }
+      });
+
+      els.pickDirBtn.addEventListener("click", async () => {
+        if (!backendAvailable) return;
+        els.pickDirBtn.disabled = true;
+        try {
+          const res = await apiFetch("/api/pick-dir", {
+            method: "POST",
+            body: JSON.stringify({ initial_dir: els.outputPath.value || els.sourceFile.value })
+          });
+          if (res.ok && res.path) {
+            els.outputPath.value = res.path;
+            updateOutputPreview();
+            updateCliPreview();
+            savePrefs();
+          }
+        } catch (err) {
+          showToast("打开目录框失败：" + err.message);
+        } finally {
+          els.pickDirBtn.disabled = false;
+        }
+      });
+
+      els.pickSaveBtn.addEventListener("click", async () => {
+        if (!backendAvailable) return;
+        els.pickSaveBtn.disabled = true;
+        try {
+          const srcParts = splitPath(els.sourceFile.value);
+          const defName = srcParts.stem ? `${srcParts.stem}_译文.pdf` : "translated.pdf";
+          const res = await apiFetch("/api/pick-save", {
+            method: "POST",
+            body: JSON.stringify({
+              initial_dir: els.outputPath.value || els.sourceFile.value,
+              default_name: defName
+            })
+          });
+          if (res.ok && res.path) {
+            els.outputPath.value = res.path;
+            updateOutputPreview();
+            updateCliPreview();
+            savePrefs();
+          }
+        } catch (err) {
+          showToast("打开保存框失败：" + err.message);
+        } finally {
+          els.pickSaveBtn.disabled = false;
+        }
+      });
+
+      els.testApiBtn.addEventListener("click", async () => {
+        if (!backendAvailable) return;
+        const payload = collectPayload();
+        if (!payload.api_key) {
+          els.apiTestFeedback.textContent = "请先填写 API Key";
+          els.apiTestFeedback.className = "inline-feedback err";
+          return;
+        }
+        if (!payload.model) {
+          els.apiTestFeedback.textContent = "请先填写模型名称";
+          els.apiTestFeedback.className = "inline-feedback err";
+          return;
+        }
+        els.testApiBtn.disabled = true;
+        els.apiTestFeedback.textContent = "正在请求模型接口验证连通性...";
+        els.apiTestFeedback.className = "inline-feedback";
+        try {
+          const res = await apiFetch("/api/test-api", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const replyNote = res.reply_preview ? `，模型回复：“${res.reply_preview}”` : "";
+            els.apiTestFeedback.textContent = `连接成功 (${res.latency_ms} ms)${replyNote}`;
+            els.apiTestFeedback.className = "inline-feedback ok";
+          } else {
+            els.apiTestFeedback.textContent = res.error || "接口验证失败";
+            els.apiTestFeedback.className = "inline-feedback err";
+          }
+        } catch (err) {
+          els.apiTestFeedback.textContent = "请求本地服务失败：" + err.message;
+          els.apiTestFeedback.className = "inline-feedback err";
+        } finally {
+          els.testApiBtn.disabled = false;
+        }
+      });
+
+      els.form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        savePrefs();
+
+        if (!backendAvailable) {
+          await copyCliToClipboard();
+          return;
+        }
+
+        const payload = collectPayload();
+        if (!payload.api_key) {
+          showToast("请先填写模型 API Key");
+          els.apiKey.focus();
+          return;
+        }
+        if (!payload.model) {
+          showToast("请先填写模型名称");
+          els.modelName.focus();
+          return;
+        }
+        if (!payload.source_file) {
+          showToast("请先选择源 PDF 文件");
+          els.sourceFile.focus();
+          return;
+        }
+
+        els.startBtn.disabled = true;
+        els.resultBanner.className = "result-banner";
+        els.outputFilesBox.style.display = "none";
+        try {
+          const res = await apiFetch("/api/translate/start", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            els.resultBanner.className = "result-banner visible err";
+            els.resultBanner.textContent = res.error || "启动翻译失败";
+            showToast(res.error || "启动失败");
+            return;
+          }
+          renderJobState(res.job);
+          subscribeJob(res.job.job_id);
+          showToast("已开始翻译任务");
+        } catch (err) {
+          els.resultBanner.className = "result-banner visible err";
+          els.resultBanner.textContent = "无法启动任务：" + err.message;
+        } finally {
+          els.startBtn.disabled = false;
+        }
+      });
+
+      els.cancelBtn.addEventListener("click", async () => {
+        if (!backendAvailable || !currentJobId) return;
+        els.cancelBtn.disabled = true;
+        try {
+          const res = await apiFetch("/api/translate/cancel", {
+            method: "POST",
+            body: JSON.stringify({ job_id: currentJobId })
+          });
+          showToast(res.message || "已停止任务");
+        } catch (err) {
+          showToast("停止失败：" + err.message);
+        } finally {
+          els.cancelBtn.disabled = false;
+        }
+      });
+
+      els.copyCliBtn.addEventListener("click", copyCliToClipboard);
+      els.copyCliBannerBtn.addEventListener("click", copyCliToClipboard);
+
+      els.toggleCliBtn.addEventListener("click", () => {
+        const shown = els.cliPreviewWrap.style.display !== "none";
+        els.cliPreviewWrap.style.display = shown ? "none" : "block";
+        els.toggleCliBtn.textContent = shown ? "查看等效命令" : "隐藏等效命令";
+        updateCliPreview();
+      });
+
+      els.clearLogBtn.addEventListener("click", () => {
+        els.logConsole.innerHTML = '<div class="log-line"><span class="log-ts">--:--:--</span><span class="log-msg">日志显示已清空</span></div>';
+      });
+
+      els.refreshHistoryBtn.addEventListener("click", loadHistory);
+
+      /* Boot */
+      loadPrefs();
+      updateOutputPreview();
+      updateCliPreview();
+      initBackend();
+    })();
+  </script>
+</body>
+</html>
