@@ -6,6 +6,12 @@
 
 ---
 
+## 界面预览
+
+![BabelDOC Local WebUI 界面预览](docs/screenshot.jpg)
+
+---
+
 ## 核心特性
 
 - **极简离线 `.html` 工作台**：单文件自包含（零外部 CDN 与在线字体依赖），本机浏览器保存偏好配置；即使不启动后端服务，也可实时生成等效的 PowerShell CLI 命令。
